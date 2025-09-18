@@ -6,17 +6,31 @@
 #    By: cade-jes <cade-jes@student.42.fr>          +#+  +:+       +#+         #
 #                                                 +#+#+#+#+#+   +#+            #
 #    Created: 2025/08/13 15:31:24 by cade-jes          #+#    #+#              #
-#    Updated: 2025/08/23 13:46:19 by cade-jes         ###   ########.fr        #
+#    Updated: 2025/09/18 18:51:00 by cade-jes         ###   ########.fr        #
 #                                                                              #
 # **************************************************************************** #
 
 NAME = minishell
 
-SRCS =	pwd/ft_pwd.c \
+SRCS =	main.c \
+		pwd/ft_pwd.c \
 		error/ft_error.c \
 		echo/ft_echo.c \
 		cd/ft_cd.c \
-		ft_utils/ft_utils_1.c
+		ft_utils/ft_utils_1.c \
+		unset/ft_unset.c \
+		env/ft_add_env.c \
+		env/ft_creat_env.c \
+		env/ft_env.c \
+		env/ft_update_env.c \
+		export/ft_add_export.c \
+		export/ft_creat_export.c \
+		export/ft_export.c \
+		export/ft_update_export.c \
+		export/ft_sort_export.c \
+		struct/list_1.c \
+		free/ft_free.c \
+		exit/ft_exit.c
 
 OBJ_DIR		=	obj
 OBJS		=	$(SRCS:%.c=$(OBJ_DIR)/%.o)

@@ -6,7 +6,7 @@
 /*   By: cade-jes <cade-jes@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/08/23 13:45:34 by cade-jes          #+#    #+#             */
-/*   Updated: 2025/08/23 13:45:59 by cade-jes         ###   ########.fr       */
+/*   Updated: 2025/09/18 17:04:29 by cade-jes         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -26,4 +26,46 @@ int	ft_strcmp_equal(char *s1, char *s2)
 	if (s1[i] == '=')
 		return (-1);
 	return ((unsigned char) s1[i] - (unsigned char) s2[i]);
+}
+
+int	does_it_exist(t_info *info, char *src)
+{
+	int	i;
+
+	i = 0;
+	while (info->exp[i])
+	{
+		if (ft_strcmp_equal(src, info->exp[i]) == 0)
+			return (0);
+		i++;
+	}
+	return (1);
+}
+
+char	*ft_getenv(t_info *info, char *str)
+{
+	int		i;
+	int		j;
+	int		v;
+	char	*dst;
+
+	i = 0;
+	while (info->env[i] && ft_strcmp_equal(str, info->env[i]) != 0)
+		i++;
+	if (!info->env[i])
+		return (NULL);
+	j = 0;
+	while (info->env[i][j] != '=')
+		j++;
+	dst = malloc(ft_strlen(info->env[i]) - j + 2);
+	if (!dst)
+		return (NULL);
+	v = 0;
+	while (info->env[i][++j])
+	{
+		dst[v] = info->env[i][j];
+		v++;
+	}
+	dst[v] = 0;
+	return (dst);
 }

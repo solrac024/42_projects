@@ -6,7 +6,7 @@
 /*   By: cade-jes <cade-jes@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/04/26 16:21:22 by cade-jes          #+#    #+#             */
-/*   Updated: 2025/08/24 12:21:07 by cade-jes         ###   ########.fr       */
+/*   Updated: 2025/09/18 18:46:31 by cade-jes         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -46,7 +46,7 @@ int			ft_atoi(const char *src);
 long long	ft_atoll(char *str);
 void		*ft_calloc(size_t nmemb, size_t size);
 char		*ft_strdup(const char *s);
-char 		*ft_realloc(char **ptr, int size);
+char		*ft_realloc(char **ptr, int size);
 
 // fonction supplémentaire
 
@@ -109,5 +109,6 @@ void		ft_strcpy(char *dst, const char *src);
 
 void		free_2(char	***str);
 int			ft_strlen_y(char **str);
+void		ft_void(void);
 
 #endif

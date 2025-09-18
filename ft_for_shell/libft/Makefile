@@ -6,7 +6,7 @@
 #    By: cade-jes <cade-jes@student.42.fr>          +#+  +:+       +#+         #
 #                                                 +#+#+#+#+#+   +#+            #
 #    Created: 2025/04/30 11:11:20 by cade-jes          #+#    #+#              #
-#    Updated: 2025/08/24 12:21:26 by cade-jes         ###   ########.fr        #
+#    Updated: 2025/09/18 18:46:54 by cade-jes         ###   ########.fr        #
 #                                                                              #
 # **************************************************************************** #
 
@@ -66,7 +66,8 @@ SRCS =	real_ft/ft_atoi.c \
 		get_next_line/get_next_line.c \
 		get_next_line/get_next_line_utils.c \
 		creation_ft/free_2.c \
-		creation_ft/ft_strlen_y.c
+		creation_ft/ft_strlen_y.c \
+		creation_ft/ft_void.c
 
 OBJ_DIR		=	obj
 OBJS		=	$(SRCS:%.c=$(OBJ_DIR)/%.o)

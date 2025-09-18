@@ -6,39 +6,21 @@
 /*   By: cade-jes <cade-jes@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/08/14 15:15:46 by cade-jes          #+#    #+#             */
-/*   Updated: 2025/08/24 13:07:50 by cade-jes         ###   ########.fr       */
+/*   Updated: 2025/09/18 18:30:47 by cade-jes         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
 #include "../ft_for_shell.h"
 
-int	ft_strcmp_equal(char *s1, char *s2)
+static int	its_empty(char *str)
 {
 	int	i;
 
 	i = 0;
-	while (s1[i] && s1[i] == s2[i] && s1[i] != '=' && s2[i] != '=')
+	while (str[i] && str[i] != '=')
 		i++;
-	if ((s1[i] == '=' || s1[i] == 0) && (s2[i] == '=' || s2[i] == 0))
+	if (str[i] == '=' && str[i + 1] != '\0')
 		return (0);
-	if (s2[i] == '=')
-		return (1);
-	if (s1[i] == '=')
-		return (-1);
-	return ((unsigned char) s1[i] - (unsigned char) s2[i]);
-}
-
-static int	does_it_exist(char *src, t_info *info)
-{
-	int i;
-
-	i = 0;
-	while (info->exp[i])
-	{
-		if (ft_strcmp_equal(src, info->exp[i]) == 0)
-			return (0);
-		i++;
-	}
 	return (1);
 }
 
@@ -54,20 +36,30 @@ static void	print_export(t_info *info)
 	}
 }
 
-void	ft_export(t_cmd *cmd, t_info *info)
+int	ft_export(t_hub *hub, t_info *info, t_cmd *cmd)
 {
 	int	i;
-	int	j;
 
-	if (!cmd->src)
-		return (print_export(info));
+	if (!cmd || !cmd->src)
+		return (print_export(info), 0);
 	i = 0;
 	while (cmd->src[i])
 	{
-		if (does_it_exist(cmd->src[i], info) != 0)
-			ft_add_export(cmd->src[i], info);
+		if (does_it_exist(info, cmd->src[i]) != 0)
+		{
+			ft_add_export(hub, info, cmd->src[i]);
+			if (its_empty(cmd->src[i]) == 0)
+				ft_add_env(hub, info, cmd->src[i]);
+		}
 		else
-			ft_update_export(cmd->src[i], info);
+		{
+			ft_update_export(hub, info, cmd->src[i]);
+			if (its_empty(cmd->src[i]) == 0)
+				ft_update_env(hub, info, cmd->src[i]);
+			else
+				remove_line_env(hub, info, cmd->src[i]);
+		}
 		i++;
 	}
+	return (0);
 }

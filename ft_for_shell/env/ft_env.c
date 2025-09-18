@@ -6,13 +6,13 @@
 /*   By: cade-jes <cade-jes@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/08/24 11:59:55 by cade-jes          #+#    #+#             */
-/*   Updated: 2025/08/24 13:07:02 by cade-jes         ###   ########.fr       */
+/*   Updated: 2025/09/18 17:52:30 by cade-jes         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
 #include "../ft_for_shell.h"
 
-void	ft_env(t_info *info)
+int	ft_env(t_info *info)
 {
 	int	i;
 
@@ -22,4 +22,5 @@ void	ft_env(t_info *info)
 		ft_printf(1, "%s\n", info->env[i]);
 		i++;
 	}
+	return (0);
 }

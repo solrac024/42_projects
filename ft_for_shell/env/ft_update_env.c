@@ -6,7 +6,7 @@
 /*   By: cade-jes <cade-jes@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/08/14 15:53:08 by cade-jes          #+#    #+#             */
-/*   Updated: 2025/08/24 13:07:12 by cade-jes         ###   ########.fr       */
+/*   Updated: 2025/09/18 18:28:43 by cade-jes         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -14,8 +14,9 @@
 
 static int	verif_value(char *new)
 {
-	int	i = 0;
+	int	i;
 
+	i = 0;
 	while (new[i] && new[i] != '=')
 		i++;
 	if (!new[i])
@@ -25,15 +26,15 @@ static int	verif_value(char *new)
 	return (0);
 }
 
-void	ft_update_env(t_info *info, char *new)
+void	ft_update_env(t_hub *hub, t_info *info, char *new)
 {
 	int		i;
 	char	*dst;
 
 	if (verif_value(new) != 0)
 		return ;
-	if (!info->env) 
-		return (ft_add_env(info, new));
+	if (!info->env)
+		return (ft_add_env(hub, info, new));
 	i = 0;
 	while (info->env[i])
 	{
@@ -42,11 +43,11 @@ void	ft_update_env(t_info *info, char *new)
 		i++;
 	}
 	if (!info->env[i])
-		return (ft_add_env(info, new));
+		return (remove_line_env(hub, info, new));
 	free(info->env[i]);
 	dst = malloc(ft_strlen(new) + 1);
 	if (!dst)
-		return (g_error = 1, ft_error("malloc update_env", NULL));
+		return (ft_error("update env", strerror(errno)), ft_exit(hub, 1));
 	ft_strcpy(dst, new);
 	info->env[i] = dst;
 }
