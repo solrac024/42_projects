@@ -6,7 +6,7 @@
 /*   By: cade-jes <cade-jes@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/08/24 12:40:30 by cade-jes          #+#    #+#             */
-/*   Updated: 2025/09/18 18:04:21 by cade-jes         ###   ########.fr       */
+/*   Updated: 2025/09/19 10:03:56 by cade-jes         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -39,7 +39,7 @@ void	remove_line_env(t_hub *hub, t_info *info, char *str)
 	info->env = new_info;
 }
 
-static int	does_it_exist_env(t_info *info, char *src)
+int	does_it_exist_env(t_info *info, char *src)
 {
 	int	i;
 

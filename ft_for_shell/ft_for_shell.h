@@ -6,7 +6,7 @@
 /*   By: cade-jes <cade-jes@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/08/13 12:02:02 by cade-jes          #+#    #+#             */
-/*   Updated: 2025/09/18 18:43:44 by cade-jes         ###   ########.fr       */
+/*   Updated: 2025/09/19 10:04:17 by cade-jes         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -60,6 +60,7 @@ void	ft_error(const char *str, const char *error);
 void	ft_exit(t_hub *hub, int i);
 int		ft_unset(t_hub *hub, t_info *info, t_cmd *cmd);
 void	remove_line_env(t_hub *hub, t_info *info, char *str);
+int		does_it_exist_env(t_info *info, char *src);
 
 // export
 

@@ -6,7 +6,7 @@
 /*   By: cade-jes <cade-jes@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/08/12 11:16:47 by cade-jes          #+#    #+#             */
-/*   Updated: 2025/08/12 11:22:41 by cade-jes         ###   ########.fr       */
+/*   Updated: 2025/09/19 09:34:43 by cade-jes         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -17,10 +17,10 @@ void	free_2(char	***str)
 	int	i;
 
 	i = 0;
-	while (*str[i])
+	while ((*str)[i])
 	{
-		free(*str[i]);
-		*str[i] = NULL;
+		free((*str)[i]);
+		(*str)[i] = NULL;
 		i++;
 	}
 	free(*str);

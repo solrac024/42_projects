@@ -6,7 +6,7 @@
 /*   By: cade-jes <cade-jes@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/08/23 13:45:34 by cade-jes          #+#    #+#             */
-/*   Updated: 2025/09/18 17:04:29 by cade-jes         ###   ########.fr       */
+/*   Updated: 2025/09/19 09:27:12 by cade-jes         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -33,6 +33,8 @@ int	does_it_exist(t_info *info, char *src)
 	int	i;
 
 	i = 0;
+	if (!info->exp)
+		return (1);
 	while (info->exp[i])
 	{
 		if (ft_strcmp_equal(src, info->exp[i]) == 0)
