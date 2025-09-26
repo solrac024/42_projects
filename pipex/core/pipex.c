@@ -6,7 +6,7 @@
 /*   By: cade-jes <cade-jes@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2025/08/09 14:17:34 by cade-jes          #+#    #+#             */
-/*   Updated: 2025/09/19 13:40:00 by cade-jes         ###   ########.fr       */
+/*   Updated: 2025/09/26 15:47:49 by cade-jes         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -21,7 +21,7 @@ static int	ft_wait(t_pp *strct)
 
 	j = -1;
 	exit_status = 0;
-	while (++j <= strct->i)
+	while (++j < strct->i)
 	{
 		child = strct->lst_pid[j];
 		if (child > 0)
