@@ -1,0 +1,4 @@
+GET / HTTP/1.1
+Host:immo.localhost:8080
+Cookie:user=abc123def;theme=dark;last=true
+

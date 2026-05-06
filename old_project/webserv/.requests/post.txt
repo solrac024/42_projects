@@ -1,0 +1,67 @@
+POST /downloads/ HTTP/1.1
+Host: localhost:8080
+Connection:keep-alive
+Content-Type: text/plain
+Transfer-Encoding: chunked
+
+c
+Hello World!
+12
+ C'est du chunked.
+0
+
+
+
+POST /downloads/ HTTP/1.1
+Host: localhost:8080
+Connection:keep-alive
+Content-Type: text/plain
+Transfer-Encoding: chunked
+
+c
+Hello World!
+12
+ C'est du chunked.
+2c
+ Vraiment, je t'assure que c'est du chunked!
+0
+
+POST /downloads/ HTTP/1.1
+Host: localhost:8080
+Connection:keep-alive
+Content-Type: text/plain
+Transfer-Encoding: chunked
+
+c
+Hello World!
+12;foo=bar;foo=bar
+ C'est du chunked.
+a
+ Vraiment!
+e;trailer=ok
+ Pour de bon !
+0;last=true
+Ma-Signature-Bizarre: jdfhgdufgids
+Un-Autre-Trailer: 12345
+
+
+
+POST /downloads/ HTTP/1.1
+Host:localhost
+Content-Length:4
+Content-Type:text/plain
+Connection:keep-alive
+
+abcd
+
+
+POST /downloads/ HTTP/1.1
+Host:localhost
+Content-Length:10
+Content-Type:text/plain
+Connection:keep-alive
+
+abcd
+efgh
+
+
