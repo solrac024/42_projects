@@ -6,7 +6,7 @@
 #    By: cade-jes <cade-jes@student.42.fr>          +#+  +:+       +#+         #
 #                                                 +#+#+#+#+#+   +#+            #
 #    Created: 2025/12/18 10:35:03 by cade-jes          #+#    #+#              #
-#    Updated: 2026/05/06 14:12:12 by cade-jes         ###   ########.fr        #
+#    Updated: 2026/05/06 15:55:25 by cade-jes         ###   ########.fr        #
 #                                                                              #
 # **************************************************************************** #
 
@@ -23,7 +23,8 @@ RED			=	\033[0;31m
 RESET		=	\033[0m
 BOLD		=	\033[1m
 
-SRCS		=	main.cpp
+SRCS		=	main.cpp \
+				BitcoinExchange.cpp
 
 CXXFLAGS	=	-Wall -Wextra -Werror -g3 -std=c++98 -Iinc
 
