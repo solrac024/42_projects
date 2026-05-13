@@ -11,6 +11,11 @@
 
 
 
+static void	msg_error(std::string s1 = "", std::string s2 = "", std::string s3 = "")
+{
+	std::cerr << RED BOLD << "Error: " << RESET RED << s1 << " " << s2 << " " << s3 << RESET << std::endl;
+}
+
 static long long	get_time_now()
 {
 	struct timeval	tv;
@@ -24,11 +29,7 @@ static int	Atoi(const char* str)
 	int	sign = 1;
 
 	if (*str == '-' || *str == '+')
-	{
-		if (*str == '-')
-			sign = -1;
-		str++;
-	}
+		throw std::invalid_argument("bad input => " + std::string(str));
 
 	while (*str)
 	{
@@ -40,7 +41,7 @@ static int	Atoi(const char* str)
 	}
 
 	if (result > 2147483647 || result < 0)
-		throw std::out_of_range("bad input => " + std::string(str));
+		throw std::out_of_range("bad input => out of range.");
 
 	return result * sign;
 }
@@ -117,7 +118,8 @@ void	PmergeMe::execute(char** ag)
 		verif_integer(ag);
 	}
 	catch (const std::exception& e) {
-		std::cerr << "Error: " << e.what() << std::endl;
+		msg_error(e.what());
+		return;
 	}
 	std::cout << "Before: ";
 	print_vector();
