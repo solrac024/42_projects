@@ -3,7 +3,7 @@
 # include <fstream>
 # include <string>
 # include <exception>
-
+# include <cstdlib>
 
 
 
@@ -215,11 +215,11 @@ void	BitcoinExchange::exchange(std::string path) const
 		return;
 	}
 
-	std::ifstream	file(path);
+	std::ifstream	file(path.c_str());
 
 	if (file.is_open() == false)
 	{
-		msg_error("The file 'data.csv' does not exist or cannot be read");
+		msg_error("The file '" + path + "' does not exist or cannot be read");
 		return;
 	}
 
