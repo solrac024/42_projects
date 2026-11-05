@@ -377,14 +377,13 @@ bool	NetConnection::_save_content_body(char* buffer, ssize_t* buffer_size)
 bool	NetConnection::_save_chunk_body(char* buffer, ssize_t* buffer_size)
 {
 	ssize_t	payload_progress = 0;
-	size_t	consumed;
 
 	if (_parser.state() == S_PARS_HEAD_DONE) {
 		_parser.set_state(S_PARS_ENCD_DATA);
 	}
 
 	if (*buffer_size > 0) {
-		consumed = read_request(buffer, *buffer_size);
+		read_request(buffer, *buffer_size);
 
 		size_t	to_copy = _request.entity_body.data.size();
 
