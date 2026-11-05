@@ -1,0 +1,610 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+// any "?" next to a field means it's optional
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// One User can be a member of many projects (via ProjectMember)
+// One User has many ProjectMember rows - one per project they belong to
+model User {
+  id               String             @id @default(uuid())
+  email            String             @unique // filled by the auth team via OAuth
+  emailVerified    Boolean            @default(false)
+  username         String             @unique
+  firstName        String?
+  lastName         String?
+  avatarUrl        String? // if null, the frontend generates an avatar from username initials (CSS only, no DB)
+  campus           String? // ex: "42 Paris" - filled via OAuth, can be updated in settings
+  twoFactorEnabled Boolean            @default(false) // toggled from the Security section in Settings
+  status           AccountStatus      @default(ACTIVE)
+  globalRole       GlobalRole         @default(USER)
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+  projectMembers   ProjectMember[] // one User => many ProjectMember rows
+  taskAssigned     TaskAssignee[]
+  calAssigned      CalendarAssignee[]
+  notifications    Notification[] // one User => many Notifications rows
+  authIdentities   AuthIdentity[]
+  authSessions     AuthSession[]
+  authTokens       AuthToken[]
+  authEvents       AuthEvent[]           @relation("AuthEventSubject")
+  refreshFamilies  RefreshTokenFamily[]
+  initiatedOAuthTransactions OAuthTransaction[] @relation("OAuthTransactionInitiator")
+  authEventsAsActor  AuthEvent[]         @relation("AuthEventActor")
+  authEventsAsTarget AuthEvent[]         @relation("AuthEventTarget")
+  chatMessages     ChatMessage[]
+  chatReadStates   ChatReadState[]
+  requesterRelationship  UserRelationship[] @relation("RequesterRelationship")
+  addresseeRelationship  UserRelationship[] @relation("AddresseeRelationship")
+}
+
+enum AuthProvider {
+  LOCAL
+  FORTY_TWO
+  GOOGLE
+}
+
+enum AuthTokenType {
+  EMAIL_VERIFICATION
+  PASSWORD_RESET
+}
+
+enum AccountStatus {
+  ACTIVE
+  PENDING_APPROVAL
+  DISABLED
+}
+
+enum GlobalRole {
+  USER
+  PLATFORM_ADMIN
+}
+
+enum OAuthTransactionPurpose {
+  LOGIN
+  LINK
+}
+
+model AuthIdentity {
+  id              String              @id @default(uuid())
+  userId          String
+  provider        AuthProvider
+  providerSubject String
+  email           String?
+  emailVerified   Boolean             @default(false)
+  displayName     String?
+  profile         Json?
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+  user            User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  password        PasswordCredential?
+
+  @@unique([provider, providerSubject])
+  @@index([userId])
+  @@index([email])
+}
+
+model PasswordCredential {
+  id                String       @id @default(uuid())
+  identityId        String       @unique
+  passwordHash      String
+  passwordChangedAt DateTime     @default(now())
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+  identity          AuthIdentity @relation(fields: [identityId], references: [id], onDelete: Cascade)
+}
+
+model AuthSession {
+  id                   String       @id @default(uuid())
+  userId               String
+  tokenHash            String       @unique
+  csrfTokenHash        String
+  authenticationMethod AuthProvider
+  assuranceLevel       Int          @default(1)
+  authenticatedAt      DateTime     @default(now())
+  lastSeenAt           DateTime     @default(now())
+  idleExpiresAt        DateTime
+  absoluteExpiresAt    DateTime
+  revokedAt            DateTime?
+  ipHash               String?
+  userAgentHash        String?
+  createdAt            DateTime     @default(now())
+  updatedAt            DateTime     @updatedAt
+  user                 User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([idleExpiresAt])
+  @@index([absoluteExpiresAt])
+}
+
+model RefreshTokenFamily {
+  id                   String             @id @default(uuid())
+  userId               String
+  authenticationMethod AuthProvider
+  assuranceLevel       Int                @default(1)
+  csrfTokenHash        String
+  authenticatedAt      DateTime           @default(now())
+  lastUsedAt           DateTime           @default(now())
+  idleExpiresAt        DateTime
+  absoluteExpiresAt    DateTime
+  revokedAt            DateTime?
+  revokedReason        String?
+  ipHash               String?
+  userAgentHash        String?
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+  user                 User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  refreshTokens        AuthRefreshToken[]
+  webSocketTickets     WebSocketTicket[]
+
+  @@unique([id, userId])
+  @@index([absoluteExpiresAt])
+  @@index([idleExpiresAt])
+}
+
+model AuthRefreshToken {
+  id               String             @id @default(uuid())
+  familyId         String
+  tokenHash        String             @unique
+  issuedAt         DateTime           @default(now())
+  usedAt           DateTime?
+  replacedAt       DateTime?
+  graceExpiresAt   DateTime?
+  successorCiphertext String?
+  expiresAt        DateTime
+  replacedById     String?            @unique
+  family           RefreshTokenFamily @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  replacedBy       AuthRefreshToken?  @relation("RefreshTokenReplacement", fields: [replacedById], references: [id], onDelete: Restrict)
+  replaces         AuthRefreshToken?  @relation("RefreshTokenReplacement")
+
+  @@index([familyId, issuedAt])
+  @@index([graceExpiresAt])
+  @@index([expiresAt])
+}
+
+model OAuthTransaction {
+  id                     String                  @id @default(uuid())
+  provider               AuthProvider
+  stateHash              String                  @unique
+  codeVerifierCiphertext String?
+  nonceHash              String?
+  redirectUri            String
+  returnTo               String
+  purpose                OAuthTransactionPurpose @default(LOGIN)
+  initiatingUserId       String?
+  consumedAt             DateTime?
+  createdAt              DateTime                @default(now())
+  expiresAt              DateTime
+  initiatingUser         User?                   @relation("OAuthTransactionInitiator", fields: [initiatingUserId], references: [id], onDelete: SetNull)
+
+  @@index([expiresAt])
+  @@index([initiatingUserId])
+}
+
+model WebSocketTicket {
+  id                   String             @id @default(uuid())
+  ticketHash           String             @unique
+  userId               String
+  refreshFamilyId      String
+  audience             String
+  issuedAt             DateTime           @default(now())
+  expiresAt            DateTime
+  consumedAt           DateTime?
+  refreshFamily        RefreshTokenFamily @relation(fields: [refreshFamilyId, userId], references: [id, userId], onDelete: Cascade)
+
+  @@index([expiresAt])
+  @@index([refreshFamilyId])
+}
+
+model AuthToken {
+  id         String        @id @default(uuid())
+  userId     String
+  type       AuthTokenType
+  tokenHash  String        @unique
+  createdAt  DateTime      @default(now())
+  expiresAt  DateTime
+  consumedAt DateTime?
+  user       User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, type])
+  @@index([expiresAt])
+}
+
+model AuthEvent {
+  id                 String       @id @default(uuid())
+  userId             String?
+  eventType          String
+  provider           AuthProvider?
+  sessionId          String?
+  ipHash             String?
+  metadata           Json?
+  actorUserId        String?
+  targetUserId       String?
+  previousGlobalRole GlobalRole?
+  newGlobalRole      GlobalRole?
+  reason             String?
+  createdAt          DateTime     @default(now())
+  user               User?        @relation("AuthEventSubject", fields: [userId], references: [id], onDelete: SetNull)
+  actorUser          User?        @relation("AuthEventActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+  targetUser         User?        @relation("AuthEventTarget", fields: [targetUserId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([eventType])
+  @@index([createdAt])
+  @@index([actorUserId, createdAt])
+  @@index([targetUserId, createdAt])
+}
+
+// no updatedAt: the only modification is marking as read (isRead), we don't need to track when that happened
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String
+  message   String
+  isRead    Boolean  @default(false)
+  link      String? // optional: URL to the resource the notification refers to (ex: "/projects/abc/tasks")
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade) // userId in this table = id in User
+
+  @@index([userId])
+}
+
+// ProjectMember is the link between a User and a Project
+// One row = one user belonging to one project
+// One User can appear many times here (once per project)
+// One Project can appear many times here (once per member)
+model ProjectMember {
+  id        String            @id @default(uuid())
+  userId    String // foreign key: which user
+  projectId String // foreign key: which project
+  role      ProjectMemberRole @default(MEMBER) // per-project role, not global to the user (see enum below)
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+  user      User              @relation(fields: [userId], references: [id], onDelete: Cascade) // userId in this table = id in User
+  project   Project           @relation(fields: [projectId], references: [id], onDelete: Cascade) // projectId in this table = id in Project
+
+  @@unique([userId, projectId]) // one user can only have one membership row per project - prevents
+  // duplicate/conflicting role rows for the same (user, project) pair, which assertMembership's
+  // findFirst() would otherwise resolve arbitrarily
+  @@index([userId])
+  @@index([projectId])
+}
+
+// ADMIN can rename/delete the project and manage members; MEMBER can access and contribute to
+// project content (tasks, discovery blocks, calendar events, etc. stay open to any member either way).
+// Who gets assigned ADMIN (ex: the project creator) is decided wherever ProjectMember rows
+// get created (ProjectsService.create, ProjectMembersService.addMember) - not implemented yet.
+enum ProjectMemberRole {
+  ADMIN
+  MEMBER
+  OWNER
+}
+
+enum ProjectStatus {
+  IN_PROGRESS
+  REVIEW
+  COMPLETED
+}
+
+enum ProjectApiTokenPermission {
+  READ
+  READ_WRITE
+}
+
+// One Project can have many members, tasks, events, blocks, and checklist items
+model Project {
+  id                       String                    @id @default(uuid())
+  name                     String
+  description              String?
+  status                   ProjectStatus             @default(IN_PROGRESS)
+  deadline                 DateTime?
+  isArchived               Boolean                   @default(false)
+  createdAt                DateTime                  @default(now())
+  updatedAt                DateTime                  @updatedAt
+  members                  ProjectMember[] // one Project => many ProjectMember rows
+  tasks                    Task[] // one Project => many Task rows
+  taskCategories           TaskCategory[] // one Project => many TaskCategory rows
+  calendarEvents           CalendarEvent[] // one Project => many CalendarEvent rows
+  calendarCategories       CalendarCategory[] // one Project => many CalendarCategory rows
+  discoveryBlocks          DiscoveryBlock[] // one Project => many DiscoveryBlock rows
+  evaluationChecklistItems EvaluationChecklistItem[] // one Project => many EvaluationChecklistItem rows
+  apiTokens                ProjectApiToken[]
+  chatMessages             ChatMessage[]
+  chatReadStates           ChatReadState[]  
+}
+
+// Machine credential metadata. The raw credential is never persisted: selector
+// finds this row and secretHmac verifies the presented secret with the
+// auth-service-only Vault pepper.
+model ProjectApiToken {
+  id            String                    @id @default(uuid())
+  projectId     String
+  label         String
+  selector      String                    @unique
+  secretHmac    String
+  permission    ProjectApiTokenPermission
+  createdByUserId String?
+  createdAt     DateTime                  @default(now())
+  expiresAt     DateTime
+  lastUsedAt    DateTime?
+  revokedAt     DateTime?
+  revokedByUserId String?
+  revokeReason  String?
+  project       Project                   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, revokedAt, expiresAt])
+  @@index([expiresAt])
+}
+
+// This independent append-only audit record intentionally has no foreign keys:
+// revoking/deleting a token or hard-deleting its project must not erase evidence.
+model ProjectApiTokenEvent {
+  id          String   @id @default(uuid())
+  tokenId     String?
+  projectId   String
+  actorUserId String?
+  eventType   String
+  metadata    Json?
+  createdAt   DateTime @default(now())
+
+  @@index([projectId, createdAt])
+  @@index([tokenId, createdAt])
+}
+
+// Append-only, deliberately redacted evidence of machine task mutations.
+// It has no foreign keys so token/project/task deletion cannot erase it.
+model MachineTaskActionAudit {
+  id        String   @id
+  tokenId   String
+  projectId String
+  taskId    String
+  action    String
+  createdAt DateTime @default(now())
+
+  @@index([projectId, createdAt])
+  @@index([tokenId, createdAt])
+  @@index([taskId, createdAt])
+}
+
+// TASK
+//    This configures the Task related tables: Task, TaskCategory, TaskAssignee
+//
+enum TaskStatus {
+  TODO
+  IN_PROGRESS
+  REVIEW
+  COMPLETED
+}
+
+enum TaskPriority {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+// Every category of every task registered in the whole website.
+// Linked by a single projectID value
+model TaskCategory {
+  id        String  @id @default(uuid())
+  name      String
+  color     Int
+  projectId String
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  tasks     Task[]
+
+  @@index([projectId])
+}
+
+// Every assignment Card/Member.
+// Linked by userId and taskId (which contains a unique projectId value)
+model TaskAssignee {
+  id     String @id @default(uuid())
+  userId String
+  taskId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  task   Task   @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, taskId])
+  @@index([userId])
+  @@index([taskId])
+}
+
+// Every Task of every project
+// Linked by a unique projectId value
+model Task {
+  id          String         @id @default(uuid())
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  projectId   String
+  project     Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  title       String
+  status      TaskStatus
+  categoryId  String?
+  category    TaskCategory?  @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  rank        Int
+  priority    TaskPriority
+  startAt     DateTime?
+  endAt       DateTime?
+  description String?
+  notes       String?
+  assignees   TaskAssignee[]
+  onCalendar  Boolean
+
+  @@index([projectId])
+  @@index([categoryId])
+}
+
+// CALENDAR
+//    This configures the Calendar related tables: CalendarEvent, CalendarCategory, CalendarAssignee
+//
+
+// Every category of every calendar entry registered in the whole website.
+// Linked by a single projectID value
+model CalendarCategory {
+  id        String          @id @default(uuid())
+  name      String
+  color     Int
+  projectId String
+  project   Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  events    CalendarEvent[]
+
+  @@index([projectId])
+}
+
+// Every assignment Calendar entry/Member.
+// Linked by userId and calendarEvent (which contains a unique projectId value)
+model CalendarAssignee {
+  id            String        @id @default(uuid())
+  userId        String
+  calId         String
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  calendarEvent CalendarEvent @relation(fields: [calId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, calId])
+  @@index([userId])
+  @@index([calId])
+}
+
+// Every Calendar entry of every project
+// Linked by a unique projectId value
+model CalendarEvent {
+  id          String             @id @default(uuid())
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+  projectId   String
+  project     Project            @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  title       String
+  startAt     DateTime
+  endAt       DateTime
+  categoryId  String?
+  category    CalendarCategory?  @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  description String?
+  notes       String?
+  assignees   CalendarAssignee[]
+
+  @@index([projectId])
+  @@index([categoryId])
+}
+
+// use an enum when you want to give the choice amongst a fixed set of values
+enum DiscoveryBlockStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  COMPLETED
+}
+
+model DiscoveryBlock {
+  id                  String               @id @default(uuid())
+  projectId           String
+  title               String
+  description         String?
+  icon                String? // at new section creation, you can pick an icon
+  color               Int? // at new section creation, you can pick a card color - same
+  // representation as TaskCategory.color/CalendarCategory.color:
+  // an index into a fixed palette defined on the frontend
+  status              DiscoveryBlockStatus @default(NOT_STARTED)
+  notes               String?
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+  project             Project              @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  discoveryBlockItems DiscoveryBlockItem[] // one DiscoveryBlock => many DiscoveryBlockItem
+
+  @@index([projectId])
+}
+
+model DiscoveryBlockItem {
+  id               String         @id @default(uuid())
+  discoveryBlockId String
+  label            String
+  isChecked        Boolean        @default(false)
+  order            Int // position of the item in the list, updated when user reorders
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+  discoveryBlock   DiscoveryBlock @relation(fields: [discoveryBlockId], references: [id], onDelete: Cascade)
+
+  @@index([discoveryBlockId])
+}
+
+enum EvaluationChecklistItemSection {
+  MANDATORY
+  BONUS
+  SUPPLEMENTAL
+}
+
+model EvaluationChecklistItem {
+  id        String   @id @default(uuid())
+  projectId String
+  label     String
+  isChecked Boolean  @default(false)
+  order     Int // position of the item in the list, updated when user reorders
+  section   EvaluationChecklistItemSection @default(MANDATORY)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId])
+}
+
+model ChatMessage {
+  id        String    @id @default(uuid())
+  userId    String?
+  projectId String
+  content   String
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  project   Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user      User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  // backs findAll's own (projectId, createdAt desc, id desc) cursor
+  // pagination directly - without createdAt/id in the index, Postgres can
+  // only narrow to projectId and has to sort every matching row in memory
+  // for each page.
+  @@index([projectId, createdAt, id])
+  @@index([userId])
+}
+
+model ChatReadState {
+  id                String   @id @default(uuid())
+  userId            String
+  projectId         String
+  lastReadAt        DateTime @default(now())
+  // id of the newest message the client had actually fetched and rendered
+  // when it marked the conversation read - not a relation on purpose (plain
+  // string, no FK): the message it points to can be deleted later, and this
+  // watermark must survive that untouched, same reasoning as chat pagination
+  // not using the message row as a live Prisma `cursor`. Nullable because a
+  // conversation with zero messages has nothing to point to yet - see
+  // ChatService.markRead.
+  lastReadMessageId String?
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project           Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, projectId])
+}
+
+enum RelationshipStatus {
+  PENDING_APPROVAL
+  ACCEPTED
+  BLOCKED
+}
+
+model UserRelationship {
+  id                String  @id @default(uuid())
+  requesterId       String
+  addresseeId       String
+  status            RelationshipStatus   @default(PENDING_APPROVAL)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt()
+
+  requester        User    @relation("RequesterRelationship", fields: [requesterId], references: [id], onDelete: Cascade)
+  addressee        User    @relation("AddresseeRelationship", fields: [addresseeId], references: [id], onDelete: Cascade)
+
+  @@unique([requesterId, addresseeId])
+  @@index([addresseeId])
+}

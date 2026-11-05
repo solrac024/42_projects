@@ -1,0 +1,342 @@
+# Current TR-74 HTTP bearer, rotating-refresh, and WebSocket ticket contract.
+schema_version: "1.2"
+status: accepted
+last_updated: "2026-08-02"
+title: Authentication and authorization architecture
+
+decisions:
+  identity_authority:
+    owner: go-auth
+    keycloak: excluded
+    providers:
+      - local-password
+      - 42-oauth2
+      - google-oidc
+    reserved_provider_configuration:
+      - github
+  browser_session:
+    access_credential:
+      type: eddsa-jwt
+      storage: javascript-memory-only
+      transport: authorization-bearer
+      lifetime: 15m
+    refresh_credential:
+      type: rotating-opaque-token-family
+      cookie_name: tr_refresh
+      http_only: true
+      secure_in_production: true
+      same_site: Lax
+      idle_timeout: 168h
+      absolute_lifetime: 720h
+      previous_token_grace: 5s
+      grace_recovery: encrypted-successor-only
+    rotate_on:
+      - login
+      - privilege-change
+      - account-link
+  refresh_family_store:
+    type: postgresql
+    database: application-database
+    schema: public
+    future_target: redis
+  request_routing:
+    frontend: nginx-to-react
+    api: nginx-direct-to-nestjs
+    websocket: nginx-direct-to-nestjs
+    auth: nginx-to-go-auth
+  authorization:
+    authentication_and_sessions: go-auth
+    global_roles: nestjs
+    project_and_resource_permissions: nestjs
+    source_of_domain_permissions: application-database
+  account_linking:
+    automatic: true
+    condition: both-identities-assert-the-same-verified-email
+    fallback: require-explicit-linking
+  local_credentials:
+    enabled: true
+    password_hash: argon2id
+    account_status_until_email_verification: ACTIVE
+    email_verification: required-before-automatic-provider-linking
+    future_activation: confirmed-email-and-(allowlisted-domain-or-platform-admin)
+  totp:
+    initial_milestone: deferred
+    design_requirement: reserve-schema-and-assurance-level
+  assurance_levels:
+    1: single-factor
+    2: multi-factor
+  provider_wire_values:
+    local-password: LOCAL
+    42-oauth2: FORTY_TWO
+    google-oidc: GOOGLE
+
+components:
+  browser:
+    responsibilities:
+      - render authentication UI
+      - hold access JWTs in memory only
+      - send Authorization Bearer on application HTTP requests
+      - serialize refresh and one-time 401 retry
+      - send the CSRF token only on cookie-authenticated refresh and logout
+      - exchange the access JWT for a one-time WebSocket ticket
+    prohibited:
+      - store access tokens in localStorage
+      - receive provider refresh tokens
+  nginx:
+    public_entrypoint: true
+    routes:
+      "/": frontend
+      "/api": backend
+      "/ws": backend
+      "/auth": go-auth
+    requirements:
+      - deny public access to /auth/internal
+      - preserve cookies and forwarded headers
+      - redact websocket query parameters from access and routine error logs
+      - rate-limit websocket handshakes per source IP
+      - cap concurrent websocket connections per source IP
+      - terminate TLS in production
+  go-auth:
+    responsibilities:
+      - register and authenticate local accounts
+      - execute the 42 OAuth2 authorization-code flow
+      - fetch the authoritative 42 profile from /v2/me
+      - execute the Google OIDC authorization-code flow with PKCE and nonce
+      - normalize and link external identities
+      - create, rotate, introspect, and revoke refresh-token families
+      - mint strict EdDSA access JWTs through Vault Transit
+      - require active accounts for local login and access introspection
+      - issue and validate CSRF tokens
+      - issue hash-only 60-second WebSocket tickets
+      - atomically consume tickets for the fixed transcendence-ws audience
+      - hash local passwords and one-time tokens
+      - emit authentication audit events
+    prohibited:
+      - decide project membership
+      - proxy application API traffic
+      - expose provider tokens to the browser or NestJS
+  backend:
+    responsibilities:
+      - forward bearer JWTs to the internal Go introspection endpoint
+      - populate req.user with the canonical application user ID
+      - fail closed when authentication cannot be established
+      - enforce global roles and project/resource authorization
+      - admit WebSockets only after internal one-time ticket consumption
+      - enforce exact browser Origin on the WebSocket handshake
+      - disconnect sockets after refresh-family or account revocation
+    prohibited:
+      - validate provider tokens
+      - read password hashes
+      - trust browser-supplied user identifiers
+  websocket:
+    handshake:
+      status: enabled
+      legacy_cookie_admission: removed
+      direct_jwt_admission: prohibited
+      credential: one-time-websocket-ticket
+      ticket_storage: sha256-hash-only
+      ticket_lifetime: 60s
+      ticket_audience: transcendence-ws
+      ticket_consumption: atomic-and-one-use
+      ticket_issue_limit: 30-per-user-per-minute
+      expired_ticket_cleanup: bounded-on-issuance
+      origin: exact-APP_ORIGIN
+      maximum_socket_lifetime: 15m
+      maximum_sockets_per_refresh_session: 5
+    authorization:
+      - verify-project-membership-before-joining-each-room
+      - disconnect-when-ticket-or-session-revalidation-fails
+    revalidation:
+      initial: on-handshake
+      periodic: 30s
+      failure_mode: disconnect
+  database:
+    initial_ownership:
+      migrations: prisma
+      access:
+        - go-auth
+        - backend
+    auth_records:
+      - AuthIdentity
+      - PasswordCredential
+      - RefreshTokenFamily
+      - AuthRefreshToken
+      - WebSocketTicket
+      - OAuthTransaction
+      - AuthToken
+      - AuthEvent
+
+trust_boundaries:
+  - name: public-browser
+    controls:
+      - tls
+      - secure-http-only-cookie
+      - same-site-cookie
+      - csrf-validation
+      - origin-validation
+  - name: backend-to-auth
+    transport: docker-private-network
+    authentication: static-internal-bearer-initially
+    future_authentication: mutual-tls
+    controls:
+      - nginx-blocks-public-internal-path
+      - strict-timeout
+      - fail-closed
+    operational_notes:
+      secret_source: vault-kv-internal/backend-auth
+      minimum_length: 32
+      local_generation: cryptographically-random
+      rotation: update-vault-bootstrap-value-and-recreate-backend-and-auth
+  - name: auth-to-idp
+    controls:
+      - fixed-provider-endpoints
+      - tls-certificate-validation
+      - state-validation
+      - exact-redirect-uri
+      - minimum-scopes
+
+provider_flows:
+  local:
+    registration:
+      - normalize-email
+      - validate-password-policy
+      - create-User-and-LOCAL-AuthIdentity-transactionally
+      - hash-password-with-argon2id
+      - create-refresh-family-and-access-jwt
+    login:
+      - rate-limit-by-ip-and-account
+      - verify-argon2id-hash
+      - create-refresh-family-and-access-jwt
+  42:
+    protocol: oauth2
+    authorize_url: https://api.intra.42.fr/oauth/authorize
+    token_url: https://api.intra.42.fr/oauth/token
+    profile_url: https://api.intra.42.fr/v2/me
+    token_info_url: https://api.intra.42.fr/oauth/token/info
+    identity_subject: numeric-user-id
+    required_controls:
+      - state
+      - server-side-code-exchange
+      - exact-redirect-uri
+    notes:
+      - 42 does not document OIDC ID tokens
+      - PKCE support is not assumed until verified
+      - provider access tokens are discarded after profile retrieval in v1
+  google:
+    protocol: oidc
+    discovery_url: https://accounts.google.com/.well-known/openid-configuration
+    identity_subject: issuer-and-subject
+    required_controls:
+      - state
+      - pkce-s256
+      - nonce
+      - issuer-validation
+      - audience-validation
+      - email_verified-validation
+    notes:
+      - provider access and refresh tokens are discarded after profile retrieval in v1
+
+access_introspection:
+  endpoint: POST /auth/internal/introspect
+  caller: backend
+  request:
+    fields:
+      - accessToken
+  active_response:
+    fields:
+      - active
+      - sub
+      - sid
+      - jti
+      - exp
+      - auth_time
+      - global_roles
+      - authenticationMethod
+      - assuranceLevel
+      - authenticatedAt
+      - idleExpiresAt
+      - absoluteExpiresAt
+  backend_cache:
+    initial: disabled
+    allowed_future_ttl: 15s
+    warning: caching delays revocation
+  auth_endpoint_responses:
+    invalid_access_token: 401-with-code-TOKEN_INVALID
+    inactive_refresh_family: 401-with-code-TOKEN_INACTIVE
+    invalid_internal_credentials: 401-with-code-INVALID_INTERNAL_CREDENTIALS
+    dependency_failure: 503-with-code-INTROSPECTION_UNAVAILABLE
+  backend_public_mapping:
+    invalid_or_inactive_access_token: 401
+    auth_service_unavailable_or_invalid_internal_credentials: 503
+
+security_requirements:
+  - never-log-passwords-codes-access-refresh-or-provider-tokens
+  - store-only-sha256-hashes-of-refresh-and-one-time-tokens
+  - persist-only-authenticated-encryption-of-a-grace-successor
+  - use-constant-time-secret-comparisons
+  - revoke-all-sessions-after-password-reset
+  - require-active-account-for-local-login-and-access-introspection
+  - rotate-refresh-family-after-account-link-or-assurance-change
+  - reject-unverified-email-for-automatic-linking
+  - apply-object-level-authorization-to-every-project-resource
+  - authenticate-and-authorize-websocket-room-subscriptions
+  - accept-only-one-time-websocket-tickets-with-exact-origin
+  - never-accept-cookie-or-jwt-websocket-admission
+  - use-separate-rate-limits-for-login-register-callback-and-reset
+  - retain-security-audit-events-without-sensitive-token-material
+
+implementation_phases:
+  - id: 1
+    name: foundation
+    includes:
+      - persistence-model
+      - local-register-login-logout
+      - per-ip-and-per-account-rate-limits
+      - bounded-password-hash-concurrency
+      - timing-resistant-unknown-account-login
+      - eddsa-access-jwt
+      - rotating-refresh-family
+      - internal-introspection
+      - nestjs-global-auth-guard
+  - id: 2
+    name: 42-provider
+    includes:
+      - authorization-start
+      - callback
+      - token-exchange
+      - v2-me-profile
+      - verified-email-linking
+  - id: 3
+    name: google-provider
+    includes:
+      - oidc-discovery
+      - authorization-start
+      - callback
+      - pkce-and-nonce
+      - verified-email-linking
+  - id: 4
+    name: recovery-and-verification
+    includes:
+      - email-verification
+      - password-reset
+      - session-revocation
+  - id: 5
+    name: hardening
+    includes:
+      - redis-session-store
+      - totp-step-up
+      - recovery-codes
+      - websocket-revalidation
+      - internal-mtls
+
+profile_fields:
+  campus:
+    source: 42-/v2/me-campus-name
+    non_42_value: null
+    ownership: application-profile-after-provisioning
+
+references:
+  - https://api.intra.42.fr/apidoc/guides/getting_started
+  - https://api.intra.42.fr/apidoc/guides/web_application_flow
+  - https://api.intra.42.fr/apidoc/guides/specification
+  - https://developers.google.com/identity/openid-connect/openid-connect

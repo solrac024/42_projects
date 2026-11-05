@@ -1,0 +1,137 @@
+# ============================================================
+# OS / WSL
+# ============================================================
+.DS_Store
+Thumbs.db
+*:Zone.Identifier
+desktop.ini
+
+# ============================================================
+# Editors & IDEs
+# ============================================================
+# VS Code
+.vscode/
+*.code-workspace
+
+# JetBrains
+.idea/
+*.iml
+*.iws
+*.ipr
+
+# Vim / Neovim
+*.swp
+*.swo
+*~
+
+# ============================================================
+# Documentation & subject
+# ============================================================
+*.pdf
+*.md
+!README.md
+!AGENTS.md
+!.github/copilot-instructions.md
+!docs/architecture/authentication-authorization.md
+!docs/operations/manual-production-deployment.md
+!docs/SCREENSHOTS.md
+
+# ============================================================
+# Environment & secrets
+# ============================================================
+.env
+.env.*
+!.env.example
+.seed
+.seed.local
+*.pem
+*.key
+*.crt
+*.p12
+secrets/
+
+# ============================================================
+# Go
+# ============================================================
+# Binaries
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+
+# Test output
+*.test
+*.out
+coverage.txt
+coverage.html
+
+# Build artifacts
+/bin/
+/dist/
+vendor/
+
+# Go workspace
+go.work.sum
+
+# ============================================================
+# Node / React / NestJS
+# ============================================================
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.pnpm-store/
+.yarn/cache
+.yarn/unplugged
+.yarn/build-state.yml
+.yarn/install-state.gz
+.npm/
+
+# Build output
+build/
+dist/
+.next/
+out/
+.nuxt/
+
+# Cache
+.cache/
+.parcel-cache/
+.eslintcache
+.stylelintcache
+*.tsbuildinfo
+.vite/
+.tanstack/
+frontend/vite.config.d.ts
+frontend/vite.config.js
+frontend/.flowbite-react/
+
+# ============================================================
+# Prisma
+# ============================================================
+prisma/migrations/dev/
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+backend/prisma/seed.js
+backend/prisma/seed.js.map
+backend/prisma/seed.d.ts
+
+# ============================================================
+# Logs & temp
+# ============================================================
+logs/
+*.log
+tmp/
+temp/
+.tmp/
+
+# ============================================================
+# Test coverage
+# ============================================================
+coverage/
+.nyc_output/
+lcov.info

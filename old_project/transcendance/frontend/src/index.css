@@ -1,0 +1,156 @@
+@import "tailwindcss";
+@import "flowbite-react/plugin/tailwindcss";
+@source "../.flowbite-react/class-list.json";
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Flowbite theme - swap this one line to change the global UI theme */
+/* Options: default - enterprise - minimal - mono - playful          */
+@import "flowbite/src/themes/minimal.css";
+
+@theme {
+  /* Brand */
+  --color-brand-50: #f0fdf4;
+  --color-brand-100: #dcfce7;
+  --color-brand-500: #22c55e;
+  --color-brand-600: #16a34a;
+  --color-brand-700: #15803d;
+  --color-brand-800: #166534;
+
+  /* Surfaces */
+  --color-surface-base: #0f0f0f;
+  --color-surface-raised: #141414;
+  --color-surface-overlay: #1c1c1c;
+  --color-surface-border: #2a2a2a;
+
+  /* Auth and form controls - documented in the /dont-panic style guide. */
+  --color-alert-bg: #1f2937;
+  --color-control-bg: #374151;
+  --color-control-border: #6b7280;
+  --color-control-error: #f87171;
+  --color-control-helper: #aab2bf;
+  --color-control-placeholder: #d1d5db;
+
+  /* Text */
+  --color-text-primary: #f4f4f5;
+  --color-text-secondary: #adadb6;
+  --color-text-muted: #52525b;
+  /* text-muted fails contrast on surface-base (#0f0f0f, 2.48:1) - this is the
+     surface-base-safe variant, 4.66:1. */
+  --color-text-muted-on-base: #7c7c89;
+  /* text-muted (#52525b) only reaches 2.38:1 on surface-raised, well under
+  WCAG AA's 4.5:1 - a dedicated token instead of raising text-muted itself,
+  since that one is reused in 10 other files for other backgrounds/contexts
+  not audited yet. */
+  --color-text-muted-on-surface: #7e7e8b;
+
+  /* Task status, used for dashboards, kanban, list etc - matches the Figma prototype's COLUMN_ACCENTS */
+  --color-status-todo: #7a8aa8;
+  --color-status-in-progress: #22d3ee;
+  --color-status-review: #f59e0b;
+  --color-status-completed: #10b981;
+
+  /* Task priority (LOW/MEDIUM/HIGH), used for the kanban/list priority dot and
+     the drawer's priority selector. Low is deliberately NOT green: green
+     already means brand + "completed", a green priority would read as "done". */
+  --color-priority-high: #ef4444;
+  --color-priority-medium: #f59e0b;
+  --color-priority-low: #7a8aa8;
+
+  /* Category palette - unnamed/numbered, not tied to specific category names since
+     TaskCategory is created freely per-project. Matches the Figma prototype's
+     STATIC_CATEGORIES colors (Planning..Documentation, in that order). Index 1
+     reuses --color-brand-500 directly (Figma does the same for "Development"). */
+  --color-category-0: #7a8aa8;
+  --color-category-2: #10b981;
+  --color-category-3: #22d3ee;
+  --color-category-4: #f59e0b;
+  --color-category-5: #ef4444;
+  --color-category-6: #7c3aed;
+  --color-category-7: #a1a1aa;
+}
+
+body {
+  background-color: var(--color-surface-base);
+}
+
+/* Keep auth fields on the same surface whether empty, typed, or autofilled. */
+input[data-auth-field]:autofill {
+  background-color: var(--color-control-bg) !important;
+  background-image: none !important;
+  color: var(--color-text-primary) !important;
+  caret-color: var(--color-text-primary);
+  filter: none;
+  box-shadow: 0 0 0 1000px var(--color-control-bg) inset !important;
+}
+
+input[data-auth-field]:-webkit-autofill,
+input[data-auth-field]:-webkit-autofill:hover,
+input[data-auth-field]:-webkit-autofill:focus {
+  background-color: var(--color-control-bg) !important;
+  background-image: none !important;
+  -webkit-text-fill-color: var(--color-text-primary) !important;
+  color: var(--color-text-primary) !important;
+  caret-color: var(--color-text-primary);
+  -webkit-box-shadow: 0 0 0 1000px var(--color-control-bg) inset !important;
+  box-shadow: 0 0 0 1000px var(--color-control-bg) inset !important;
+  filter: none;
+  transition: background-color 9999s ease-out;
+}
+
+/*
+ * Thin, theme-colored scrollbar for scrolling UI, on either axis: ProjectTabs
+ * on narrow screens (7 tabs don't fit, overflow-x-auto kicks in), the Kanban
+ * board's horizontal column row, and each Kanban column's own vertical list.
+ * Without this, the browser falls back to its bulky default OS scrollbar,
+ * which looks out of place against the dark surface palette. Two separate
+ * rule sets are needed: scrollbar-width/scrollbar-color for Firefox, the
+ * ::-webkit-scrollbar-* pseudo-elements for Chrome/Safari/Edge - neither
+ * engine understands the other's syntax, there's no single standard yet.
+ */
+.scrollbar-thin-surface {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-surface-border) transparent;
+}
+.scrollbar-thin-surface::-webkit-scrollbar {
+  /* width applies to vertical scrollers, height to horizontal ones - a
+     scroller can be either, so both are set. */
+  width: 6px;
+  height: 6px;
+}
+.scrollbar-thin-surface::-webkit-scrollbar-track {
+  background: transparent;
+}
+.scrollbar-thin-surface::-webkit-scrollbar-thumb {
+  background-color: var(--color-surface-border);
+  border-radius: 9999px;
+}
+
+/*
+ * flowbite-react's ScrollContainer (used internally by Carousel) hardcodes
+ * hideScrollbars: true, which applies a "!overflow-x-hidden" class to hide
+ * the native scrollbar. This exact class (important-prefix + bracket syntax)
+ * is never picked up by our Tailwind v4 class-list.json generation, so it's
+ * never compiled - meanwhile twMerge drops the theme's own overflow-x-scroll
+ * class in favor of it. Net result: the scroll container ends up with no
+ * overflow-x rule at all (defaults to "visible"), so scrollLeft has no
+ * visual effect and the Carousel never moves. This raw CSS rule forces the
+ * correct behaviour regardless of Tailwind's class detection.
+ * See: https://github.com/themesberg/flowbite-react/issues/1564
+ *
+ * Note: data-testid is normally a test-only hook, not meant for styling -
+ * used here because it's the only stable selector Flowbite exposes on this
+ * element. If a future flowbite-react version renames/removes it, this rule
+ * silently stops applying.
+ */
+[data-testid="carousel"] .snap-mandatory {
+  overflow-x: hidden !important;
+}
+
+/*
+ * Global keyboard focus indicator.
+ * Replaces browser default outlines with the application focus style.
+ */
+:focus-visible {
+  outline: 2px solid var(--color-brand-500);
+  outline-offset: 2px;
+}
